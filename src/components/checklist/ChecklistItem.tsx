@@ -28,12 +28,13 @@ export function ChecklistItem({ item, mode, projector, onToggle, onRemove }: Pro
           onPress={onToggle}
           hitSlop={12}
           accessibilityRole="checkbox"
+          accessibilityLabel={item.text}
           accessibilityState={{ checked: item.done }}
           style={styles.box}>
           {box}
         </Pressable>
       ) : (
-        <View style={styles.box} accessibilityRole="checkbox" accessibilityState={{ checked: item.done, disabled: true }}>
+        <View style={styles.box} accessibilityRole="checkbox" accessibilityLabel={item.text} accessibilityState={{ checked: item.done, disabled: true }}>
           {box}
         </View>
       )}
@@ -44,7 +45,7 @@ export function ChecklistItem({ item, mode, projector, onToggle, onRemove }: Pro
         ) : null}
       </View>
       {owner ? (
-        <Pressable onPress={onRemove} hitSlop={12} accessibilityLabel="Remove item" style={styles.remove}>
+        <Pressable onPress={onRemove} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Remove ${item.text}`} style={styles.remove}>
           <MaterialIcons name="close" size={20} color={colors.text2} />
         </Pressable>
       ) : null}

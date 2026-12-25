@@ -31,6 +31,7 @@ export function PopupMenu({ visible, items, onClose, top }: Props) {
               {item.dividerBefore ? <View style={styles.divider} /> : null}
               <Pressable
                 accessibilityRole="menuitem"
+                accessibilityLabel={item.label}
                 disabled={item.disabled}
                 onPress={() => {
                   onClose();

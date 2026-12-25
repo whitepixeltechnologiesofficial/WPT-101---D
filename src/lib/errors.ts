@@ -10,6 +10,10 @@ export const MSG = {
   guestLimit: "You've reached the limit for this list",
   notShared: 'This list is no longer shared',
   connectFailed: "Couldn't connect. Try again",
+  loadFailed: "Couldn't load your notes",
+  tooManyTries: 'Too many tries. Wait a few minutes and try again',
+  confirmEmail: 'Account created. Open the link we emailed you, then log in',
+  notConfirmed: 'Open the link in the email we sent you, then log in',
 };
 
 export type ServerCode =
@@ -37,8 +41,8 @@ function textOf(err: unknown): string {
   if (!err) return '';
   if (typeof err === 'string') return err;
   if (typeof err === 'object') {
-    const e = err as { message?: unknown; code?: unknown };
-    return `${String(e.message ?? '')} ${String(e.code ?? '')}`;
+    const e = err as { name?: unknown; message?: unknown; code?: unknown };
+    return `${String(e.name ?? '')} ${String(e.message ?? '')} ${String(e.code ?? '')}`;
   }
   return String(err);
 }
@@ -67,8 +71,10 @@ export function authErrorMessage(err: unknown): string {
   if (t.includes('already registered') || t.includes('already been registered') || t.includes('user_already_exists')) {
     return MSG.emailUsed;
   }
-  if (t.includes('password')) return MSG.shortPassword;
-  if (t.includes('email')) return MSG.badEmail;
+  if (t.includes('rate limit') || t.includes('rate_limit') || t.includes('too many requests')) return MSG.tooManyTries;
+  if (t.includes('not confirmed') || t.includes('email_not_confirmed')) return MSG.notConfirmed;
+  if (t.includes('weak_password') || t.includes('password should be')) return MSG.shortPassword;
+  if (t.includes('email_address_invalid') || t.includes('validate email') || t.includes('invalid format')) return MSG.badEmail;
   return MSG.connectFailed;
 }
 

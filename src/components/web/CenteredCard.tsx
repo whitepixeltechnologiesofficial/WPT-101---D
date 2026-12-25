@@ -10,7 +10,7 @@ export function CenteredCard({ children }: { children: ReactNode }) {
   const wide = width >= WIDE_BREAKPOINT;
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         <ScrollView
           contentContainerStyle={[styles.scroll, wide && styles.scrollWide]}
           keyboardShouldPersistTaps="handled">

@@ -24,7 +24,7 @@ export function SearchBar({ value, onChangeText }: Props) {
         returnKeyType="search"
       />
       {value ? (
-        <Pressable onPress={() => onChangeText('')} hitSlop={12} accessibilityLabel="Clear search" style={styles.clear}>
+        <Pressable onPress={() => onChangeText('')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Clear search" style={styles.clear}>
           <MaterialIcons name="close" size={20} color={colors.text2} />
         </Pressable>
       ) : null}

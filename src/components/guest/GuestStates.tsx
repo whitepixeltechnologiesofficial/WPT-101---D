@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/common/Button';
 import { WptFooter } from '@/components/web/WptFooter';
 import { colors } from '@/constants/theme';
 import { MSG } from '@/lib/errors';
@@ -36,11 +37,12 @@ export function GuestNotShared() {
 }
 
 // No internet / could not connect
-export function GuestError() {
+export function GuestError({ onRetry }: { onRetry: () => void }) {
   return (
     <Page>
       <MaterialIcons name="cloud-off" size={44} color={colors.text2} />
       <Text style={styles.title}>{MSG.connectFailed}</Text>
+      <Button label="Try again" variant="secondary" onPress={onRetry} />
     </Page>
   );
 }

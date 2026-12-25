@@ -16,7 +16,8 @@ export function sortItems(items: ChecklistItem[]): ChecklistItem[] {
 export function useChecklist(noteId: string | null, ensureCreated: () => Promise<string>) {
   const [items, setItems] = useState<ChecklistItem[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const addedHere = useRef<Set<string>>(new Set());
+  // Items added on this screen, with the time the server confirmed them
+  const addedHere = useRef<Map<string, number>>(new Map());
 
   const upsert = useCallback((item: ChecklistItem) => {
     setItems((prev) => [...prev.filter((i) => i.id !== item.id), item]);
@@ -27,6 +28,7 @@ export function useChecklist(noteId: string | null, ensureCreated: () => Promise
     let active = true;
 
     const load = async () => {
+      const startedAt = Date.now();
       const { data, error: loadError } = await supabase
         .from('checklist_items')
         .select('*')
@@ -35,7 +37,9 @@ export function useChecklist(noteId: string | null, ensureCreated: () => Promise
       if (!active || loadError || !data) return;
       setItems((prev) => {
         const byId = new Map((data as ChecklistItem[]).map((i) => [i.id, i]));
-        for (const p of prev) if (!byId.has(p.id) && addedHere.current.has(p.id)) byId.set(p.id, p);
+        // Keep an item only if it was added after this load started. Anything older that the
+        // server no longer has was deleted on another screen.
+        for (const p of prev) if (!byId.has(p.id) && (addedHere.current.get(p.id) ?? 0) >= startedAt) byId.set(p.id, p);
         return [...byId.values()];
       });
     };
@@ -84,7 +88,7 @@ export function useChecklist(noteId: string | null, ensureCreated: () => Promise
           .select()
           .single();
         if (addError || !data) throw addError ?? new Error('add failed');
-        addedHere.current.add((data as ChecklistItem).id);
+        addedHere.current.set((data as ChecklistItem).id, Date.now());
         upsert(data as ChecklistItem);
         setError(null);
         notifyNotesChanged();

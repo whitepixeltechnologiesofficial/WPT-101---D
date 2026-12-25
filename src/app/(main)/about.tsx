@@ -22,7 +22,7 @@ export default function AboutScreen() {
   if (wide) {
     return (
       <CenteredCard>
-        <Pressable onPress={goBack} style={styles.backWide} accessibilityLabel="Back">
+        <Pressable onPress={goBack} style={styles.backWide} accessibilityRole="button" accessibilityLabel="Back">
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <AppBrand />
@@ -37,7 +37,7 @@ export default function AboutScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.bar}>
-        <Pressable onPress={goBack} style={styles.iconButton} accessibilityLabel="Back">
+        <Pressable onPress={goBack} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="Back">
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <Text style={styles.barTitle}>About</Text>

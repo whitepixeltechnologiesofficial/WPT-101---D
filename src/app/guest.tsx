@@ -23,7 +23,7 @@ export default function GuestScreen() {
 
   if (g.state === 'loading') return <GuestLoading />;
   if (g.state === 'not_shared') return <GuestNotShared />;
-  if (g.state === 'error') return <GuestError />;
+  if (g.state === 'error') return <GuestError onRetry={g.retry} />;
 
   const hasName = g.name.trim() !== '';
   const blocked = g.limitReached || g.full;
@@ -39,7 +39,7 @@ export default function GuestScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.column}>
             <Text style={styles.title}>{g.title.trim() ? g.title : 'Untitled'}</Text>

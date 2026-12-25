@@ -42,9 +42,9 @@ export default function NotesScreen() {
 
   const topBar = (
     <View style={[styles.top, wide && styles.topWide]}>
-      {wide ? <WptLogo size={28} /> : null}
+      {wide ? <WptLogo height={28} /> : null}
       <Text style={styles.title}>Notes</Text>
-      <Pressable onPress={() => setMenuOpen(true)} style={styles.iconButton} accessibilityLabel="Menu">
+      <Pressable onPress={() => setMenuOpen(true)} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="Menu">
         <MaterialIcons name="more-vert" size={24} color={colors.text} />
       </Pressable>
     </View>

@@ -29,18 +29,17 @@ yarn-error.*
 # macOS
 .DS_Store
 *.pem
+
+# local settings, never committed
 .env
-# local env files
 .env*.local
 
 # typescript
 *.tsbuildinfo
 
-example
-
 # generated native folders
 /ios
 /android
 
-# Supabase keys (never commit)
-.env
+# test output
+tests/screenshots/

@@ -20,6 +20,8 @@ export default function SignUpScreen() {
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
+    if (busy || !email.trim() || !password) return;
+    setFormError(null);
     setBusy(true);
     const result = await signUp(email, password);
     setBusy(false);
@@ -60,6 +62,7 @@ export default function SignUpScreen() {
         placeholder="At least 6 characters"
         secureTextEntry
         autoCapitalize="none"
+        autoComplete="new-password"
         error={passwordError}
         onSubmitEditing={submit}
         style={styles.field}

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { MSG } from '@/lib/errors';
 import { onNotesChanged } from '@/lib/events';
 import { channelName, supabase } from '@/lib/supabase';
 import { useSession } from '@/hooks/useSession';
@@ -35,6 +36,7 @@ export function useNotesList() {
   const [notes, setNotes] = useState<NoteListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
@@ -44,7 +46,7 @@ export function useNotesList() {
       const { data, error: loadError } = await supabase.from('notes').select(SELECT).eq('owner_id', userId);
       if (!active) return;
       if (loadError) {
-        setError('Could not load notes');
+        setError(MSG.loadFailed);
       } else {
         setError(null);
         setNotes((data as Row[]).map(toListItem));
@@ -94,8 +96,13 @@ export function useNotesList() {
       stopListening();
       supabase.removeChannel(channel);
     };
-  }, [userId]);
+  }, [userId, attempt]);
+
+  const retry = useCallback(() => {
+    setLoading(true);
+    setAttempt((n) => n + 1);
+  }, []);
 
   const sorted = useMemo(() => sortNotes(notes), [notes]);
-  return { notes: sorted, loading, error };
+  return { notes: sorted, loading, error, retry };
 }

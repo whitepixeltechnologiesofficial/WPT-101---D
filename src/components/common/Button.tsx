@@ -29,7 +29,8 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!off }}
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!off, busy: !!loading }}
       disabled={off}
       onPress={onPress}
       style={({ pressed }) => [

@@ -100,6 +100,7 @@ export function useNote(id: string, type: NoteType = 'text') {
         setNoteId(created.id);
         const current = noteRef.current ?? local;
         setLocal({ ...created, ...fieldsOf(current) });
+        setStatus('saved');
         notifyNotesChanged();
         return created.id;
       })();
@@ -217,6 +218,23 @@ export function useNote(id: string, type: NoteType = 'text') {
     };
   }, [id, isNew, setLocal]);
 
+  // Changes made elsewhere while this screen was disconnected are not re-sent, so fetch the note again
+  const catchUp = useCallback(
+    async (nid: string) => {
+      const { data, error } = await supabase.from('notes').select('*').eq('id', nid).maybeSingle();
+      if (error || !mountedRef.current || deletingRef.current) return;
+      if (!data) {
+        clearTimers();
+        setDeletedElsewhere(true);
+        return;
+      }
+      if (!noteRef.current || isDirty() || savingRef.current || saveTimer.current) return;
+      savedRef.current = fieldsOf(data as Note);
+      setLocal(data as Note);
+    },
+    [clearTimers, isDirty, setLocal],
+  );
+
   useEffect(() => {
     if (!noteId) return;
     const channel = supabase
@@ -238,11 +256,13 @@ export function useNote(id: string, type: NoteType = 'text') {
           setDeletedElsewhere(true);
         }
       })
-      .subscribe();
+      .subscribe((state) => {
+        if (state === 'SUBSCRIBED') void catchUp(noteId);
+      });
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [noteId, isDirty, setLocal, clearTimers]);
+  }, [noteId, isDirty, setLocal, clearTimers, catchUp]);
 
   useEffect(() => {
     mountedRef.current = true;

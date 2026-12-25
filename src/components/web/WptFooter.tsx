@@ -5,18 +5,23 @@ import { colors } from '@/constants/theme';
 const EMAIL = 'contactus@whitepixeltechnologies.in';
 const WEBSITE = 'www.whitepixeltechnologies.in';
 
-export function WptLogo({ size = 40 }: { size?: number }) {
+const LOGO_RATIO = 829 / 313;
+
+export function WptLogo({ height = 28 }: { height?: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size * 0.2, backgroundColor: colors.brandNavy, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: '#fff', fontWeight: '800', fontSize: size * 0.3 }}>WPT</Text>
-    </View>
+    <Image
+      source={require('@/assets/images/wpt-logo.png')}
+      style={{ height, width: height * LOGO_RATIO }}
+      resizeMode="contain"
+      accessibilityLabel="White Pixel Technologies logo"
+    />
   );
 }
 
 export function AppBrand() {
   return (
     <View style={styles.brand}>
-      <WptLogo size={40} />
+      <WptLogo height={34} />
       <Text style={styles.appName}>WPT 101 - D</Text>
     </View>
   );
@@ -25,14 +30,14 @@ export function AppBrand() {
 export function WptFooter() {
   return (
     <View style={styles.footer}>
-      <WptLogo size={28} />
+      <WptLogo height={26} />
       <View style={styles.texts}>
         <Text style={styles.company}>White Pixel Technologies</Text>
         <View style={styles.links}>
-          <Pressable onPress={() => Linking.openURL(`mailto:${EMAIL}`)} accessibilityRole="link">
+          <Pressable onPress={() => void Linking.openURL(`mailto:${EMAIL}`).catch(() => {})} accessibilityRole="link">
             <Text style={styles.link}>{EMAIL}</Text>
           </Pressable>
-          <Pressable onPress={() => Linking.openURL(`https://${WEBSITE}`)} accessibilityRole="link">
+          <Pressable onPress={() => void Linking.openURL(`https://${WEBSITE}`).catch(() => {})} accessibilityRole="link">
             <Text style={styles.link}>{WEBSITE}</Text>
           </Pressable>
         </View>

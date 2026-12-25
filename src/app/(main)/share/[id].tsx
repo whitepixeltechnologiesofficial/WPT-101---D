@@ -76,7 +76,7 @@ export default function ShareScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={[styles.bar, wide && styles.barWide]}>
-        <Pressable onPress={goBack} style={styles.iconButton} accessibilityLabel="Back">
+        <Pressable onPress={goBack} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="Back">
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <Text style={styles.barTitle}>Share</Text>

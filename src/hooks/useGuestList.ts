@@ -2,12 +2,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { LIMITS } from '@/constants/theme';
-import { itemErrorMessage, serverCode } from '@/lib/errors';
+import { isNetworkError, itemErrorMessage, serverCode } from '@/lib/errors';
 import { channelName, supabase } from '@/lib/supabase';
 import { sortItems } from './useChecklist';
 import type { ChecklistItem } from '@/types';
 
 const NAME_KEY = 'wpt101d_guest_name';
+
+async function guestSignIn(): Promise<string | null> {
+  const { data, error } = await supabase.auth.signInAnonymously();
+  return error ? null : (data.user?.id ?? null);
+}
 
 export type GuestState = 'loading' | 'ok' | 'not_shared' | 'error';
 
@@ -19,6 +24,7 @@ export function useGuestList(code: string) {
   const [error, setError] = useState<string | null>(null);
   const [myId, setMyId] = useState<string | null>(null);
   const [limitHit, setLimitHit] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const noteIdRef = useRef<string | null>(null);
 
   const upsert = useCallback((item: ChecklistItem) => {
@@ -30,7 +36,7 @@ export function useGuestList(code: string) {
     let channel: ReturnType<typeof supabase.channel> | null = null;
 
     (async () => {
-      const savedName = await AsyncStorage.getItem(NAME_KEY);
+      const savedName = await AsyncStorage.getItem(NAME_KEY).catch(() => null);
       if (active && savedName) setNameState(savedName);
 
       const clean = code.trim();
@@ -40,20 +46,19 @@ export function useGuestList(code: string) {
       }
 
       const { data: sessionData } = await supabase.auth.getSession();
-      let userId = sessionData.session?.user.id ?? null;
-      if (!userId) {
-        const { data, error: signInError } = await supabase.auth.signInAnonymously();
-        if (signInError || !data.user) {
-          if (active) setState('error');
-          return;
-        }
-        userId = data.user.id;
+      const wasGuest = sessionData.session?.user.is_anonymous ?? false;
+      let userId = sessionData.session?.user.id ?? (await guestSignIn());
+      const join = () => supabase.rpc('join_shared_list', { p_code: clean });
+      let { data: noteId, error: joinError } = userId ? await join() : { data: null, error: null };
+
+      // A guest login saved in this browser may no longer exist on the server: get a new one, once
+      if (wasGuest && joinError && !isNetworkError(joinError) && serverCode(joinError) !== 'NOT_SHARED') {
+        await supabase.auth.signOut({ scope: 'local' });
+        userId = await guestSignIn();
+        if (userId) ({ data: noteId, error: joinError } = await join());
       }
       if (!active) return;
       setMyId(userId);
-
-      const { data: noteId, error: joinError } = await supabase.rpc('join_shared_list', { p_code: clean });
-      if (!active) return;
       if (joinError || !noteId) {
         setState(serverCode(joinError) === 'NOT_SHARED' ? 'not_shared' : 'error');
         return;
@@ -67,6 +72,11 @@ export function useGuestList(code: string) {
           supabase.from('checklist_items').select('*').eq('note_id', id).order('created_at'),
         ]);
         if (!active) return;
+        // A lost connection is not the same as "no longer shared". Keep a list that is already on screen
+        if (noteResult.error || itemsResult.error) {
+          setState((s) => (s === 'ok' ? s : 'error'));
+          return;
+        }
         if (!noteResult.data) {
           setState('not_shared');
           return;
@@ -104,18 +114,25 @@ export function useGuestList(code: string) {
         });
 
       await load();
-    })();
+    })().catch(() => {
+      if (active) setState('error');
+    });
 
     return () => {
       active = false;
       if (channel) supabase.removeChannel(channel);
     };
-  }, [code, upsert]);
+  }, [code, upsert, attempt]);
+
+  const retry = useCallback(() => {
+    setState('loading');
+    setAttempt((n) => n + 1);
+  }, []);
 
   const setName = useCallback((value: string) => {
     const next = value.slice(0, LIMITS.name);
     setNameState(next);
-    void AsyncStorage.setItem(NAME_KEY, next);
+    AsyncStorage.setItem(NAME_KEY, next).catch(() => {});
   }, []);
 
   const myCount = useMemo(() => items.filter((i) => i.added_by === myId).length, [items, myId]);
@@ -160,5 +177,5 @@ export function useGuestList(code: string) {
   const clearError = useCallback(() => setError(null), []);
   const sorted = useMemo(() => sortItems(items), [items]);
 
-  return { state, title, items: sorted, name, setName, error, clearError, addItem, limitReached, full };
+  return { state, title, items: sorted, name, setName, error, clearError, addItem, limitReached, full, retry };
 }

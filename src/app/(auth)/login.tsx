@@ -19,6 +19,8 @@ export default function LoginScreen() {
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
+    if (busy || !email.trim() || !password) return;
+    setFormError(null);
     setBusy(true);
     const result = await signIn(email, password);
     setBusy(false);
@@ -57,6 +59,7 @@ export default function LoginScreen() {
         placeholder="Your password"
         secureTextEntry
         autoCapitalize="none"
+        autoComplete="current-password"
         onSubmitEditing={submit}
         style={styles.field}
       />

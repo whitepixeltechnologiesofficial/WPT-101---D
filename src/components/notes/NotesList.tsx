@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Banner } from '@/components/common/Banner';
+import { Button } from '@/components/common/Button';
 import { SearchBar } from '@/components/notes/SearchBar';
 import { colors, noteColourHex, radius } from '@/constants/theme';
 import { useNotesList } from '@/hooks/useNotesList';
@@ -44,7 +45,7 @@ type Props = {
 
 // Search + list + empty states (P3, P4, P5)
 export function NotesList({ selectedId, onOpen }: Props) {
-  const { notes, loading, error } = useNotesList();
+  const { notes, loading, error, retry } = useNotesList();
   const [search, setSearch] = useState('');
 
   const shown = useMemo(() => {
@@ -63,6 +64,8 @@ export function NotesList({ selectedId, onOpen }: Props) {
       {error ? <Banner kind="error" text={error} /> : null}
       {loading ? (
         <ActivityIndicator size="large" color={colors.primary} style={styles.spinner} />
+      ) : error && notes.length === 0 ? (
+        <Button label="Try again" variant="secondary" onPress={retry} />
       ) : notes.length === 0 ? (
         <View style={styles.empty}>
           <MaterialIcons name="sticky-note-2" size={44} color={colors.text2} />

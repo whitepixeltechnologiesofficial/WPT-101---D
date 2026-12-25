@@ -19,7 +19,13 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   },
 });
 
-export const WEB_URL = (process.env.EXPO_PUBLIC_WEB_URL ?? '').replace(/\/+$/, '');
+// Public address of the web version, used in share links. On the web it is simply the address this
+// page was opened from; the phone app needs EXPO_PUBLIC_WEB_URL.
+export const WEB_URL = (
+  Platform.OS === 'web' && typeof window !== 'undefined' && !__DEV__
+    ? `${window.location.origin}${process.env.EXPO_BASE_URL ?? ''}`
+    : (process.env.EXPO_PUBLIC_WEB_URL ?? '')
+).replace(/\/+$/, '');
 
 if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (state) => {

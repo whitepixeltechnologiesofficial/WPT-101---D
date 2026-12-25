@@ -83,10 +83,10 @@ export function NoteEditorPanel({ id, type = 'text', wide, onClosed, onIdChange 
   return (
     <KeyboardAvoidingView
       style={[styles.panel, { backgroundColor: background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior={Platform.OS === 'web' ? undefined : 'padding'}>
       <View style={[styles.bar, wide && styles.barWide]}>
         {!wide ? (
-          <Pressable onPress={close} style={styles.iconButton} accessibilityLabel="Back" hitSlop={4}>
+          <Pressable onPress={close} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="Back" hitSlop={4}>
             <MaterialIcons name="arrow-back" size={24} color={colors.text} />
           </Pressable>
         ) : null}
@@ -94,7 +94,7 @@ export function NoteEditorPanel({ id, type = 'text', wide, onClosed, onIdChange 
         <Pressable
           onPress={() => setMenuOpen(true)}
           style={styles.iconButton}
-          accessibilityLabel="Note menu"
+          accessibilityRole="button" accessibilityLabel="Note menu"
           disabled={!note || n.deletedElsewhere}>
           <MaterialIcons name="more-vert" size={24} color={colors.text} />
         </Pressable>
