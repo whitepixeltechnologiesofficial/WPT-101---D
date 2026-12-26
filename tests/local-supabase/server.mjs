@@ -136,7 +136,7 @@ export async function startServer({ database, port = 0, functions = {}, storageD
   };
   const authErr = (status, code, msg) => { throw new Bad(status, { code: status, error_code: code, msg, message: msg }); };
 
-  async function auth(p, sp, body, claims) {
+  async function auth(p, sp, body, claims, method) {
     const db = (t, v) => pool.query(t, v).then((r) => r.rows[0]);
     if (p === '/signup') {
       if (!body.email) return session(await db(`insert into auth.users (is_anonymous) values (true) returning *`));
@@ -147,11 +147,24 @@ export async function startServer({ database, port = 0, functions = {}, storageD
     }
     if (p === '/token') {
       if (sp.get('grant_type') === 'refresh_token') { const u = await db(`select * from auth.users where id=$1`, [body.refresh_token?.slice(2)]); if (!u) authErr(400, 'refresh_token_not_found', 'Invalid Refresh Token: Refresh Token Not Found'); return session(u); }
+      if (sp.get('grant_type') === 'id_token') {      // tests only: the token is "test:<email>"
+        const email = /^test:(.+)$/.exec(body.id_token ?? '')?.[1]; if (!email) authErr(400, 'bad_jwt', 'Bad ID token');
+        return session(await db(`select * from auth.users where email=lower($1)`, [email]) ?? await db(`insert into auth.users (email,raw_app_meta_data) values (lower($1), jsonb_build_object('provider',$2::text)) returning *`, [email, body.provider]));
+      }
       const u = await db(`select * from auth.users where email=lower($1) and encrypted_password=extensions.crypt($2,encrypted_password)`, [body.email, body.password]);
       if (!u) authErr(400, 'invalid_credentials', 'Invalid login credentials'); return session(u);
     }
     if (p === '/user') { const u = claims?.sub && (await db(`select * from auth.users where id=$1`, [claims.sub])); if (!u) authErr(403, 'user_not_found', 'User from sub claim in JWT does not exist'); return session(u).user; }
-    if (p.startsWith('/admin/users/')) { await pool.query(`delete from auth.users where id=$1`, [p.split('/')[3]]); return {}; }
+    if (p === '/admin/users') {
+      if (claims?.role !== 'service_role') authErr(403, 'not_admin', 'User not allowed');
+      if (method === 'POST') return session(await db(`insert into auth.users (email, encrypted_password) values (lower($1), extensions.crypt($2, extensions.gen_salt('bf', 4))) returning *`, [body.email, body.password])).user;
+      return { aud: 'authenticated', users: (await pool.query('select * from auth.users')).rows.map((u) => session(u).user) };
+    }
+    if (p.startsWith('/admin/users/')) {
+      if (claims?.role !== 'service_role') authErr(403, 'not_admin', 'User not allowed');
+      if (method === 'DELETE') { await pool.query(`delete from auth.users where id=$1`, [p.split('/')[3]]); return {}; }
+      const u = await db(`select * from auth.users where id=$1`, [p.split('/')[3]]); if (!u) authErr(404, 'user_not_found', 'User not found'); return session(u).user;
+    }
     return {};
   }
 
@@ -222,6 +235,7 @@ export async function startServer({ database, port = 0, functions = {}, storageD
     if (p.startsWith('list/')) { const { prefix, limit = 100, offset = 0 } = json(); const b = p.slice(5); const base = prefix ? prefix.replace(/\/$/, '') + '/' : ''; return { status: 200, body: await asUser(claims, async (c) => (await c.query(`select id, substr(name,length($2)+1) as name from storage.objects where bucket_id=$1 and left(name,length($2))=$2 order by name limit $3 offset $4`, [b, base, limit, offset])).rows) }; }
     const i = p.indexOf('/'); const b = i < 0 ? p : p.slice(0, i); const n = i < 0 ? '' : p.slice(i + 1);
     if (req.method === 'DELETE') { const list = n ? [n] : json().prefixes; const rows = await asUser(claims, async (c) => (await c.query(`delete from storage.objects where bucket_id=$1 and name=any($2) returning name`, [b, list])).rows); rows.forEach((r) => files.delete(`${b}/${r.name}`)); return { status: 200, body: rows }; }
+    if (req.method === 'GET') { if (!(await get(b, n))) throw new Bad(400, { statusCode: '404', error: 'not_found', message: 'Object not found' }); return { status: 200, raw: files.get(p), type: 'image/jpeg' }; }
     let data = raw; let type = req.headers['content-type'] ?? '';
     if (type.startsWith('multipart/')) { const bd = '--' + type.split('boundary=')[1]; const parts = raw.toString('latin1').split(bd).filter((x) => /filename=|name=""/.test(x)); const f = parts.at(-1); const h = f.indexOf('\r\n\r\n'); type = f.slice(0, h).match(/content-type: *([^\r\n]+)/i)?.[1] ?? ''; data = Buffer.from(f.slice(h + 4, -2), 'latin1'); }
     const bk = (await pool.query(`select * from storage.buckets where id=$1`, [b])).rows[0]; if (!bk) throw new Bad(404, { message: 'Bucket not found' });
@@ -242,7 +256,7 @@ export async function startServer({ database, port = 0, functions = {}, storageD
       if (token && !claims) throw new Bad(401, { code: 'PGRST301', message: 'JWT expired' });
       const isJson = (req.headers['content-type'] ?? '').includes('json'); const body = isJson && raw.length ? JSON.parse(raw) : null;
       state.requests.push({ method: req.method, path: url.pathname, body });
-      if (url.pathname.startsWith('/auth/v1')) out = { status: 200, body: await auth(url.pathname.slice(8), url.searchParams, body ?? {}, claims) };
+      if (url.pathname.startsWith('/auth/v1')) out = { status: 200, body: await auth(url.pathname.slice(8), url.searchParams, body ?? {}, claims, req.method) };
       else if (url.pathname.startsWith('/rest/v1/')) out = await rest(req, url, body, claims, res);
       else if (url.pathname.startsWith('/storage/v1/')) out = await storage(req, url, raw, claims);
       else if (url.pathname.startsWith('/functions/v1/')) { const f = functions[url.pathname.slice(14)]; if (!f) throw new Bad(404, { message: 'function not found' }); out = await f({ req, body, claims, token, state }); }

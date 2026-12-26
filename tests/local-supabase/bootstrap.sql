@@ -12,7 +12,7 @@ alter default privileges in schema public grant all on sequences to anon, authen
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 
 create table auth.users (
-  id uuid primary key default gen_random_uuid(), email text unique, encrypted_password text,
+  id uuid primary key default gen_random_uuid(), aud text, role text, email text unique, encrypted_password text,
   is_anonymous boolean not null default false, raw_app_meta_data jsonb default '{}', raw_user_meta_data jsonb default '{}',
   created_at timestamptz not null default now(), last_sign_in_at timestamptz);
 create table auth.audit_log_entries (id uuid primary key default gen_random_uuid(), payload json, created_at timestamptz default now(), ip_address text default '');
@@ -39,5 +39,12 @@ create table cron.job (jobid bigserial primary key, jobname text unique, schedul
 create function cron.schedule(job_name text, schedule text, command text) returns bigint language sql as $$
   insert into cron.job (jobname, schedule, command) values (job_name, schedule, command)
   on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command returning jobid $$;
-create function cron.unschedule(job_name text) returns boolean language sql as $$ with d as (delete from cron.job where jobname = job_name returning 1) select exists (select from d) $$;
+create function cron.unschedule(job_name text) returns boolean language plpgsql as $$ begin
+  delete from cron.job where jobname = job_name; if not found then raise exception 'could not find valid entry for job ''%''', job_name; end if; return true; end $$;
+create function cron.unschedule(job_id bigint) returns boolean language sql as $$ with d as (delete from cron.job where jobid = job_id returning 1) select exists (select from d) $$;
+-- Migrations look for these extensions before scheduling jobs; say they are there (the stand-ins are above)
+set allow_system_table_mods = on;
+insert into pg_extension (oid, extname, extowner, extnamespace, extrelocatable, extversion)
+  values (99901, 'pg_cron', 10, 'cron'::regnamespace, false, '1.6'), (99902, 'pg_net', 10, 'net'::regnamespace, false, '0.14');
+set allow_system_table_mods = off;
 create publication supabase_realtime;
